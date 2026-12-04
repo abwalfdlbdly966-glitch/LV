@@ -36,7 +36,43 @@ public final class VoiceClient {
   case "mute": case "deafen": case "ptt": break;
   default: break;
  }}catch(Exception e){listener.onError("پیام نامعتبر سرور");}}
- private void onDescription(String id,JSONObject data)throws Exception{PeerConnection pc=peers.get(id);if(pc==null)pc=createPeer(id,false);String type=data.optString("type"),sdp=data.optString("sdp");if(pc==null||sdp.isEmpty())return;SessionDescription.Type t=type.equals("offer")?SessionDescription.Type.OFFER:SessionDescription.Type.ANSWER;pc.setRemoteDescription(new SdpObserver(){public void onCreateSuccess(SessionDescription s){}public void onSetSuccess(){flushIce(id);if(t==SessionDescription.Type.OFFER)createAnswer(id,pc);}public void onCreateFailure(String e){fail(e);}public void onSetFailure(String e){fail(e);}},new SessionDescription(t,sdp));}
+ private void onDescription(String id, JSONObject data) throws Exception {
+    PeerConnection currentPc = peers.get(id);
+
+    if (currentPc == null) {
+        currentPc = createPeer(id, false);
+    }
+
+    String type = data.optString("type");
+    String sdp = data.optString("sdp");
+
+    if (currentPc == null || sdp.isEmpty()) return;
+
+    final PeerConnection pc = currentPc;
+    final SessionDescription.Type t =
+            type.equals("offer")
+                    ? SessionDescription.Type.OFFER
+                    : SessionDescription.Type.ANSWER;
+
+    pc.setRemoteDescription(new SdpObserver() {
+        public void onCreateSuccess(SessionDescription s) {}
+
+        public void onSetSuccess() {
+            flushIce(id);
+            if (t == SessionDescription.Type.OFFER) {
+                createAnswer(id, pc);
+            }
+        }
+
+        public void onCreateFailure(String e) {
+            fail(e);
+        }
+
+        public void onSetFailure(String e) {
+            fail(e);
+        }
+    }, new SessionDescription(t, sdp));
+}
  private void createAnswer(String id,PeerConnection pc){pc.createAnswer(new SdpObserver(){public void onCreateSuccess(SessionDescription s){pc.setLocalDescription(simpleObserver(),s);try{JSONObject d=new JSONObject();d.put("type",s.type.canonicalForm());d.put("sdp",s.description);send(obj("type","answer","to",id,"data",d));}catch(Exception e){fail(e.getMessage());}}public void onSetSuccess(){}public void onCreateFailure(String e){fail(e);}public void onSetFailure(String e){fail(e);}},new MediaConstraints());}
  private PeerConnection createPeer(String id,boolean offer){PeerConnection pc=peers.get(id);if(pc!=null)return pc;PeerConnection.RTCConfiguration cfg=new PeerConnection.RTCConfiguration(iceServers);cfg.sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN;cfg.bundlePolicy=PeerConnection.BundlePolicy.MAXBUNDLE;
   pc=factory.createPeerConnection(cfg,new PeerConnection.Observer(){public void onSignalingChange(PeerConnection.SignalingState s){}public void onIceConnectionChange(PeerConnection.IceConnectionState s){if(s==PeerConnection.IceConnectionState.FAILED||s==PeerConnection.IceConnectionState.DISCONNECTED){} }public void onIceConnectionReceivingChange(boolean b){}public void onIceGatheringChange(PeerConnection.IceGatheringState s){}public void onIceCandidate(IceCandidate c){try{JSONObject d=new JSONObject();d.put("sdpMid",c.sdpMid);d.put("sdpMLineIndex",c.sdpMLineIndex);d.put("candidate",c.sdp);send(obj("type","ice-candidate","to",id,"data",d));}catch(Exception e){fail(e.getMessage());}}public void onIceCandidatesRemoved(IceCandidate[] c){}public void onAddStream(MediaStream s){}public void onRemoveStream(MediaStream s){}public void onDataChannel(DataChannel d){}public void onRenegotiationNeeded(){}public void onAddTrack(RtpReceiver r,MediaStream[] s){}public void onTrack(RtpTransceiver t){if(t.getReceiver()!=null&&t.getReceiver().track() instanceof AudioTrack){AudioTrack a=(AudioTrack)t.getReceiver().track();a.setEnabled(!deafened);}}});
