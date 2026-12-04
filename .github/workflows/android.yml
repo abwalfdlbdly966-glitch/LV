@@ -1,0 +1,62 @@
+
+name: LegionVoice Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare project structure
+        run: |
+          mkdir -p app/src/main/java/ir/legiongames/voice
+          mkdir -p app/src/main/res/values
+
+          cp MainActivity.java app/src/main/java/ir/legiongames/voice/
+          cp VoiceClient.java app/src/main/java/ir/legiongames/voice/
+          cp AndroidManifest.xml app/src/main/
+          cp strings.xml app/src/main/res/values/
+          cp styles.xml app/src/main/res/values/
+          cp build.gradle app/build.gradle
+
+          cat > build.gradle <<'GRADLE'
+          plugins {
+              id 'com.android.application' version '8.13.2' apply false
+          }
+          GRADLE
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug -PvoiceWsUrl=wss://voice.LegionGames.ir/ws
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LegionVoice-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
