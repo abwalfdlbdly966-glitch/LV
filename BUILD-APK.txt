@@ -1,0 +1,16 @@
+LEGIONVOICE - ANDROID APK
+
+1. Upload all project files to your GitHub repository.
+2. Keep the .github/workflows/android.yml file.
+3. Open GitHub Actions.
+4. Select LegionVoice Android APK.
+5. Click Run workflow.
+6. Wait for the build to finish.
+7. Download LegionVoice-debug-apk from Artifacts.
+8. Extract the APK from the downloaded ZIP.
+
+Server:
+wss://voice.LegionGames.ir/ws
+
+Package:
+ir.legiongames.voice
